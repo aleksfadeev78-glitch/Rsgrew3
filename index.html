@@ -1,0 +1,622 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Раскрой ПРО (Smart-Logic)</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <style>
+        :root { --primary: #2563eb; --secondary: #4b5563; --success: #10b981; --danger: #ef4444; --bg: #f1f5f9; --card: #ffffff; }
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        body { font-family: -apple-system, system-ui, sans-serif; background: var(--bg); color: #1e293b; margin: 0; padding: 10px; }
+        .container { max-width: 900px; margin: 0 auto; background: var(--card); padding: 15px; border-radius: 16px; box-shadow: 0 4px 15px rgba(0,0,0,0.05); }
+        h1 { font-size: 1.1rem; text-align: center; margin: 5px 0 15px 0; color: #0f172a; }
+        .section { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 12px; margin-bottom: 15px; }
+        .section-title { font-size: 12px; font-weight: 800; color: var(--secondary); margin-bottom: 12px; text-transform: uppercase; }
+        .config-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; }
+        .row-item { display: grid; grid-template-columns: 1.5fr 1fr 1fr 45px; gap: 8px; margin-bottom: 10px; align-items: end; }
+        .row-item-part { display: grid; grid-template-columns: 1.2fr 1.2fr 1fr 1fr 45px; gap: 8px; margin-bottom: 10px; align-items: end; }
+        label { font-size: 11px; font-weight: 600; color: #64748b; margin-bottom: 4px; }
+        input, select { height: 48px; width: 100%; padding: 0 10px; border: 2px solid #e2e8f0; border-radius: 10px; font-size: 16px; background: #f8fafc; }
+        input:focus, select:focus { border-color: var(--primary); outline: none; background: #fff; }
+        .btn { display: flex; align-items: center; justify-content: center; height: 54px; border: none; border-radius: 12px; font-size: 16px; font-weight: 700; cursor: pointer; color: white; width: 100%; text-decoration: none; }
+        .btn-add { background: #edf2f7; color: var(--secondary); height: 42px; font-size: 13px; margin-top: 5px; }
+        .btn-calc { background: var(--primary); margin-top: 10px; }
+        .btn-print { background: #6366f1; margin-top: 10px; }
+        .btn-pdf { background: #0f172a; margin-top: 10px; }
+        .btn-csv { background: #10b981; margin-top: 10px; }
+        .btn-labels { background: #7c3aed; margin-top: 10px; } 
+        .btn-return { background: #f59e0b; margin-top: 10px; }
+        .btn-clear { background: #fff; color: var(--danger); border: 2px solid #fee2e2; margin-top: 15px; height: 44px; font-weight: 400; }
+        .btn-del { background: var(--danger); height: 48px; border-radius: 10px; font-size: 20px; }
+        .summary { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; background: #eff6ff; padding: 15px; border-radius: 12px; margin: 15px 0; border: 1px solid #bfdbfe; }
+        .stat-box { text-align: center; }
+        .stat-label { font-size: 10px; color: #1e40af; text-transform: uppercase; font-weight: 700; }
+        .stat-num { display: block; font-size: 17px; font-weight: 800; color: #1e3a8a; }
+        .visual-bar { height: 46px; background: #f1f5f9; margin: 5px 0 10px 0; border-radius: 8px; display: flex; overflow: hidden; border: 1px solid #cbd5e1; }
+        .part-block { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 10px; color: white; font-weight: bold; border-right: 1px solid rgba(255,255,255,0.2); }
+        .part-block span { font-size: 8px; font-weight: normal; margin-top: 2px; }
+        .trim-block { background: #94a3b8; width: 8px; flex-shrink: 0; }
+        #csvFileInput { display: none; }
+        #widthContainer { display: none; }
+        .seo-instruction { margin-top: 25px; padding: 15px; border-top: 1px solid #e2e8f0; color: #64748b; font-size: 12px; line-height: 1.6; }
+        
+        /* Стили бирок */
+        #labelsPrintContainer { display: none; }
+        .label-item {
+            width: 58mm; height: 40mm; padding: 2mm; box-sizing: border-box; background: #fff;
+            border: 1px dashed #ccc; margin: 10px auto; display: flex; flex-direction: column;
+            justify-content: space-between; font-family: Arial, sans-serif; color: #000;
+        }
+        .label-header { font-size: 7px; font-weight: bold; border-bottom: 1px solid #000; padding-bottom: 2px; display: flex; justify-content: space-between; }
+        .label-body { display: flex; align-items: center; justify-content: space-between; flex-grow: 1; margin: 2px 0; overflow: hidden; }
+        .label-info { display: flex; flex-direction: column; justify-content: center; max-width: 65%; }
+        .label-len { font-size: 18px; font-weight: 900; line-height: 1; margin-bottom: 2px; }
+        .label-mark { font-size: 9px; font-weight: bold; word-break: break-all; max-height: 16px; overflow: hidden; }
+        .label-qr { width: 24mm; height: 24mm; display: flex; align-items: center; justify-content: center; }
+        .label-footer { font-size: 7px; border-top: 1px solid #000; padding-top: 2px; display: flex; justify-content: space-between; }
+
+        .profile-group-title { font-size: 14px; font-weight: bold; color: #0f172a; margin: 20px 0 10px 0; padding-bottom: 5px; border-bottom: 2px solid #cbd5e1; }
+        .profile-summary-mini { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; background: #f8fafc; padding: 10px; border-radius: 8px; margin-bottom: 12px; border: 1px solid #e2e8f0; }
+        .profile-summary-mini .stat-box-mini { text-align: center; }
+        .profile-summary-mini .stat-label-mini { font-size: 9px; color: #475569; font-weight: 700; text-transform: uppercase; }
+        .profile-summary-mini .stat-num-mini { display: block; font-size: 13px; font-weight: 700; color: #334155; }
+
+        @media print {
+            /* Общие правила сокрытия интерактивных кнопок */
+            .no-print, .btn, .btn-clear { display: none !important; }
+
+            /* Режим обычного отчета (БЕЗ класса бирок) */
+            body:not(.print-labels-mode) #labelsPrintContainer { display: none !important; }
+            body:not(.print-labels-mode) { background: white; padding: 0; }
+            body:not(.print-labels-mode) .container { box-shadow: none; max-width: 100%; display: block !important; }
+            body:not(.print-labels-mode) .visual-bar { border: 1px solid #000; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+            body:not(.print-labels-mode) .cut-group { page-break-inside: avoid; border-bottom: 1px solid #eee; padding-bottom: 10px; margin-bottom: 10px; }
+            body:not(.print-labels-mode) .seo-instruction, body:not(.print-labels-mode) .section-title { display: none !important; }
+
+            /* Режим бирок (КОГДА ЕСТЬ класс .print-labels-mode) */
+            body.print-labels-mode .container { display: none !important; }
+            body.print-labels-mode #labelsPrintContainer { display: block !important; }
+            body.print-labels-mode .label-item { 
+                width: 58mm !important; 
+                height: 40mm !important; 
+                margin: 0 !important; 
+                padding: 2mm !important;
+                border: none !important; 
+                page-break-after: always !important; 
+                page-break-inside: avoid !important; 
+            }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1 class="no-print">🛠️ Раскрой ПРО (Smart-Logic)</h1>
+    
+    <div class="section no-print">
+        <div class="section-title">Настройки материала</div>
+        <div class="config-grid">
+            <div><label>Хлыст (мм)</label><input type="number" id="stockLength" placeholder="6000" oninput="saveToLocalStorage()"></div>
+            <div><label>Рез (мм)</label><input type="number" id="kerf" placeholder="4" oninput="saveToLocalStorage()"></div>
+            <div><label>Торцовка (мм)</label><input type="number" id="trim" placeholder="20" oninput="saveToLocalStorage()"></div>
+            <div><label>Угол зареза</label>
+                <select id="cutAngle" onchange="toggleWidthField(); saveToLocalStorage()">
+                    <option value="0">Прямой (90°)</option>
+                    <option value="45">Угол (45°)</option>
+                </select>
+            </div>
+            <div id="widthContainer"><label>Ширина профиля (мм)</label><input type="number" id="profWidth" placeholder="40" oninput="saveToLocalStorage()"></div>
+            <div><label>Цена (м/₽)</label><input type="number" id="priceM" placeholder="300" oninput="saveToLocalStorage()"></div>
+            <div><label>Вес (кг/м)</label><input type="number" id="weightM" placeholder="1.5" step="0.1" oninput="saveToLocalStorage()"></div>
+            <div><label>Мин. деловой остаток</label><input type="number" id="minDel" placeholder="500" oninput="saveToLocalStorage()"></div>
+        </div>
+    </div>
+
+    <div class="section no-print">
+        <div class="section-title">1. Склад (остатки)</div>
+        <div id="stockContainer"></div>
+        <button class="btn btn-add" onclick="addStockRow(); saveToLocalStorage();">+ Добавить обрезок</button>
+    </div>
+
+    <div class="section no-print">
+        <div class="section-title">2. Детали (заказ)</div>
+        <div id="partsContainer"></div>
+        <button class="btn btn-add" onclick="addPartRow(); saveToLocalStorage();">+ Добавить деталь</button>
+    </div>
+
+    <div class="no-print" style="margin-bottom: 15px;">
+        <button class="btn" style="background: #0284c7;" onclick="document.getElementById('csvFileInput').click()">📂 ИМПОРТ ИЗ EXCEL (CSV)</button>
+        <input type="file" id="csvFileInput" accept=".xlsx, .xls" onchange="importFromCSV(event)">
+    </div>
+
+    <button class="btn btn-calc no-print" onclick="calculate()">РАССЧИТАТЬ</button>
+    
+    <div id="results"></div>
+
+    <div id="actionButtons" style="display:none">
+        <button class="btn btn-print no-print" onclick="window.print()">🖨️ ПЕЧАТЬ ОТЧЕТА</button>
+        <button class="btn btn-labels no-print" onclick="printLabels()">🖨️ ПЕЧАТЬ БИРОК (58х40 мм)</button>
+        <button class="btn btn-pdf no-print" onclick="window.print()">📄 СОХРАНИТЬ В PDF</button>
+        <button class="btn btn-csv no-print" onclick="exportToCSV()">📊 ЭКСПОРТ В EXCEL (CSV)</button>
+        <button class="btn btn-return no-print" onclick="returnRemnantsToStock()">♻️ ПЕРЕНЕСТИ ДЕЛОВЫЕ ОСТАТКИ НА СКЛАД</button>
+    </div>
+    
+    <button class="btn btn-clear no-print" onclick="clearAll()">ОЧИСТИТЬ ВСЁ</button>
+</div>
+
+<div id="labelsPrintContainer"></div>
+
+<div class="seo-instruction no-print">
+    </div>
+
+<script>
+let lastLayout = []; 
+window.onload = function() {
+    loadFromLocalStorage();
+    window.onafterprint = function() {
+        document.body.classList.remove('print-labels-mode');
+    };
+};
+
+function toggleWidthField() {
+    const angle = document.getElementById('cutAngle').value;
+    document.getElementById('widthContainer').style.display = (angle === "45") ? "block" : "none";
+}
+
+function addStockRow(l="", c="") {
+    const div = document.createElement('div');
+    div.className = 'row-item';
+    div.innerHTML = `<div><label>Склад</label></div><input type="number" placeholder="Длина" class="s-len" value="${l}" oninput="saveToLocalStorage()"><input type="number" placeholder="Кол-во" class="s-count" value="${c}" oninput="saveToLocalStorage()"><button class="btn btn-del" onclick="this.parentElement.remove(); saveToLocalStorage();">×</button>`;
+    document.getElementById('stockContainer').appendChild(div);
+}
+
+function addPartRow(m="", l="", c="", p="Профиль 1") {
+    const div = document.createElement('div');
+    div.className = 'row-item-part';
+    div.innerHTML = `
+        <input type="text" placeholder="Профиль" class="p-profile" value="${p}" oninput="saveToLocalStorage()">
+        <input type="text" placeholder="Марка" class="p-mark" value="${m}" oninput="saveToLocalStorage()">
+        <input type="number" placeholder="Длина" class="p-len" value="${l}" oninput="saveToLocalStorage()">
+        <input type="number" placeholder="Кол-во" class="p-count" value="${c}" oninput="saveToLocalStorage()">
+        <button class="btn btn-del" onclick="this.parentElement.remove(); saveToLocalStorage();">×</button>
+    `;
+    document.getElementById('partsContainer').appendChild(div);
+}
+
+function saveToLocalStorage() {
+    const data = {
+        config: {
+            stockLength: document.getElementById('stockLength').value,
+            kerf: document.getElementById('kerf').value,
+            trim: document.getElementById('trim').value,
+            profWidth: document.getElementById('profWidth').value,
+            cutAngle: document.getElementById('cutAngle').value,
+            priceM: document.getElementById('priceM').value,
+            weightM: document.getElementById('weightM').value,
+            minDel: document.getElementById('minDel').value
+        },
+        stock: Array.from(document.querySelectorAll('#stockContainer .row-item')).map(row => ({
+            l: row.querySelector('.s-len').value,
+            c: row.querySelector('.s-count').value
+        })),
+        parts: Array.from(document.querySelectorAll('#partsContainer .row-item-part')).map(row => ({
+            p: row.querySelector('.p-profile').value,
+            m: row.querySelector('.p-mark').value,
+            l: row.querySelector('.p-len').value,
+            c: row.querySelector('.p-count').value
+        }))
+    };
+    localStorage.setItem('raskroyProData', JSON.stringify(data));
+}
+
+function loadFromLocalStorage() {
+    const saved = localStorage.getItem('raskroyProData');
+    if (!saved) return;
+    const data = JSON.parse(saved);
+    if (data.config) Object.keys(data.config).forEach(key => { if(document.getElementById(key)) document.getElementById(key).value = data.config[key]; });
+    if (data.stock) data.stock.forEach(item => addStockRow(item.l, item.c));
+    if (data.parts) data.parts.forEach(item => addPartRow(item.m, item.l, item.c, item.p));
+    toggleWidthField();
+}
+
+function calculate() {
+    const stdL = parseFloat(document.getElementById('stockLength').value) || 0;
+    const kerf = parseFloat(document.getElementById('kerf').value) || 0;
+    const trim = parseFloat(document.getElementById('trim').value) || 0;
+    const profWidth = parseFloat(document.getElementById('profWidth').value) || 0;
+    const angle = document.getElementById('cutAngle').value;
+    const pM = parseFloat(document.getElementById('priceM').value) || 0;
+    const wM = parseFloat(document.getElementById('weightM').value) || 0;
+    const minDelValue = document.getElementById('minDel').value;
+    const minDel = minDelValue !== "" ? parseFloat(minDelValue) : Infinity;
+
+    if (stdL <= 0) { alert("Укажите длину основного хлыста!"); return; }
+
+    let inventoryRaw = [];
+    document.querySelectorAll('#stockContainer .row-item').forEach(row => {
+        let l = parseFloat(row.querySelector('.s-len').value);
+        let c = parseInt(row.querySelector('.s-count').value);
+        if (l > 0 && c > 0) {
+            for(let i=0; i<c; i++) inventoryRaw.push({ total: l, rem: l - trim, used: [], isStock: true });
+        }
+    });
+
+    let partsByProfile = {};
+    let totalPartsCount = 0;
+    let errorsFound = false;
+    
+    document.querySelectorAll('#partsContainer .row-item-part').forEach(row => {
+        let p = (row.querySelector('.p-profile').value || "Профиль 1").trim();
+        let m = row.querySelector('.p-mark').value || "—";
+        let l = parseFloat(row.querySelector('.p-len').value);
+        let c = parseInt(row.querySelector('.p-count').value);
+        let effectiveLen = (angle === "45") ? l + profWidth : l; 
+        
+        if (l > 0 && c > 0) {
+            if (!partsByProfile[p]) partsByProfile[p] = [];
+            for(let i=0; i<c; i++) {
+                partsByProfile[p].push({ p, m, l: effectiveLen, displayL: l });
+                totalPartsCount++;
+            }
+        }
+    });
+
+    if (totalPartsCount === 0) { alert("Добавьте детали!"); return; }
+
+    let globalLayout = [];
+    // 1. Создаем единое состояние склада перед расчетом всех профилей
+    let globalInventory = JSON.parse(JSON.stringify(inventoryRaw));
+
+    for (let profileName in partsByProfile) {
+        let parts = partsByProfile[profileName];
+        parts.sort((a,b) => b.l - a.l);
+
+        // Массив хлыстов текущего профиля (сюда попадут и выбранные со склада, и сгенерированные новые)
+        let currentProfileLayout = [];
+
+        for (let part of parts) {
+            let bestBarIdx = -1;
+            let minRemainingAfter = Infinity;
+            
+            // 2. Ищем оптимальный обрезок в едином глобальном состоянии склада
+            for (let i = 0; i < globalInventory.length; i++) {
+                if (globalInventory[i].rem >= part.l) {
+                    let remainingAfter = globalInventory[i].rem - part.l;
+                    if (remainingAfter < minRemainingAfter) {
+                        minRemainingAfter = remainingAfter;
+                        bestBarIdx = i;
+                    }
+                }
+            }
+
+            if (bestBarIdx !== -1) {
+                // Если обрезок со склада найден, добавляем деталь в него
+                globalInventory[bestBarIdx].used.push(part);
+                globalInventory[bestBarIdx].rem -= (part.l + kerf);
+                
+                // Если этот складской хлыст еще не привязан к текущему раскрою профиля, добавляем ссылку
+                if (!currentProfileLayout.includes(globalInventory[bestBarIdx])) {
+                    currentProfileLayout.push(globalInventory[bestBarIdx]);
+                }
+            } else {
+                // Если на складе ничего не подошло, ищем среди уже созданных НОВЫХ хлыстов ЭТОГО профиля
+                let bestNewBarIdx = -1;
+                let minNewRemainingAfter = Infinity;
+                
+                for (let i = 0; i < currentProfileLayout.length; i++) {
+                    if (!currentProfileLayout[i].isStock && currentProfileLayout[i].rem >= part.l) {
+                        let remainingAfter = currentProfileLayout[i].rem - part.l;
+                        if (remainingAfter < minNewRemainingAfter) {
+                            minNewRemainingAfter = remainingAfter;
+                            bestNewBarIdx = i;
+                        }
+                    }
+                }
+                
+                if (bestNewBarIdx !== -1) {
+                    currentProfileLayout[bestNewBarIdx].used.push(part);
+                    currentProfileLayout[bestNewBarIdx].rem -= (part.l + kerf);
+                } else {
+                    // Создаем абсолютно новый хлыст (он НЕ идет на склад для других профилей)
+                    let newBar = { total: stdL, rem: stdL - trim, used: [], isStock: false };
+                    if (part.l > newBar.rem) { 
+                        alert(`Деталь ${part.displayL} мм в профиле "${profileName}" превышает размер хлыста!`); 
+                        errorsFound = true;
+                        break; 
+                    }
+                    newBar.used.push(part);
+                    newBar.rem -= (part.l + kerf);
+                    currentProfileLayout.push(newBar);
+                }
+            }
+        }
+        
+        if(errorsFound) return;
+
+        // Фильтруем и подготавливаем итоговые остатки для текущего профиля
+        let finalLayout = currentProfileLayout.filter(bar => bar.used.length > 0);
+        
+        // Для каждого хлыста, отданного текущему профилю, прописываем его имя
+        finalLayout.forEach(bar => {
+            // Клонируем объект, чтобы разделить отображение, если один и тот же складской хлыст содержит детали (хотя по логике в нем будут только детали этого профиля)
+            bar.profile = profileName;
+        });
+        
+        globalLayout = globalLayout.concat(finalLayout);
+    }
+
+    // Восстанавливаем корректное отображение остатка с учетом последнего реза
+    globalLayout.forEach(bar => bar.rem = Math.max(0, bar.rem + kerf));
+
+    lastLayout = globalLayout; 
+    renderResults(globalLayout, pM, wM, kerf, trim, angle, minDel);
+}
+
+function renderResults(layout, pM, wM, kerf, trim, angle, minDel) {
+    const resDiv = document.getElementById('results');
+    let totalLen = layout.reduce((sum, b) => sum + b.total, 0);
+    let totalUsed = layout.reduce((sum, b) => sum + b.used.reduce((s, p) => s + p.displayL, 0), 0);
+
+    // Расчет общей стоимости и веса заготовок
+    let totalWeight = (totalLen / 1000) * wM;
+    let totalCost = (totalLen / 1000) * pM;
+
+    let html = `<div class="summary">
+            <div class="stat-box"><span class="stat-label">Всего хлыстов</span><span class="stat-num">${layout.length} шт.</span></div>
+            <div class="stat-box"><span class="stat-label">Средний КПД</span><span class="stat-num">${totalLen > 0 ? ((totalUsed/totalLen)*100).toFixed(1) : 0}%</span></div>
+            <div class="stat-box"><span class="stat-label">Общий вес деталей</span><span class="stat-num">${totalWeight.toFixed(2)} кг</span></div>
+            <div class="stat-box"><span class="stat-label">Общая стоимость</span><span class="stat-num">${Math.round(totalCost)} ₽</span></div>
+        </div>`;
+
+    let groupedLayouts = {};
+    layout.forEach(bar => {
+        if (!groupedLayouts[bar.profile]) groupedLayouts[bar.profile] = [];
+        groupedLayouts[bar.profile].push(bar);
+    });
+
+    for (let profileName in groupedLayouts) {
+        let pLayout = groupedLayouts[profileName];
+        let pTotalLen = pLayout.reduce((sum, b) => sum + b.total, 0);
+        let pTotalUsed = pLayout.reduce((sum, b) => sum + b.used.reduce((s, p) => s + p.displayL, 0), 0);
+
+        html += `<div class="profile-group-section">
+            <div class="profile-group-title">Профиль: ${profileName}</div>
+            <div class="profile-summary-mini">
+                <div class="stat-box-mini"><span class="stat-label-mini">Хлыстов:</span><span class="stat-num-mini">${pLayout.length} шт.</span></div>
+                <div class="stat-box-mini"><span class="stat-label-mini">КПД:</span><span class="stat-num-mini">${((pTotalUsed/pTotalLen)*100).toFixed(1)}%</span></div>
+                <div class="stat-box-mini"><span class="stat-label-mini">Метраж:</span><span class="stat-num-mini">${(pTotalLen/1000).toFixed(1)} m.</span></div>
+            </div>`;
+
+        pLayout.forEach((bar, idx) => {
+            const counts = {};
+            bar.used.forEach(p => counts[p.displayL] = (counts[p.displayL] || 0) + 1);
+            const detailsStr = Object.entries(counts).map(([len, count]) => `${len} x${count}`).join(', ');
+            
+            const isDel = bar.rem >= minDel;
+            const delLabel = isDel ? `ДЕЛОВОЙ ОСТАТОК: ${Math.round(bar.rem)} мм` : `0 мм`;
+            const stockTypeStr = bar.isStock ? "со склада" : "новый";
+
+            // Строгий формат строки по ТЗ: #[Номер хлыста] | [Длина хлыста] мм (новый / со склада) | Детали: [Количество] шт. (...) | Остаток: [Длина остатка] мм | ДЕЛОВОЙ ОСТАТОК: ...
+            const infoLine = `#${idx+1} | ${bar.total} мм (${stockTypeStr}) | Детали: ${bar.used.length} шт. (${detailsStr}) | Остаток: ${Math.round(bar.rem)} мм | ДЕЛОВОЙ ОСТАТОК: ${isDel ? Math.round(bar.rem) : 0} мм`;
+
+            html += `<div class="cut-group">
+                <div class="bar-header" style="font-size:11px; font-weight:bold; margin-bottom:5px; color:#1e293b; line-height:1.4;">
+                    ${infoLine}
+                </div>
+                <div class="visual-bar">`;
+            bar.used.forEach((p, pIdx) => {
+                html += `<div class="part-block" style="width:${(p.l/bar.total)*100}%; background:${stringToColor(p.m)}">${p.displayL}<span>${p.m}</span></div>`;
+                if (pIdx < bar.used.length - 1) {
+                    html += `<div class="trim-block" style="width:${(kerf/bar.total)*100}%"></div>`;
+                }
+            });
+            html += `</div></div>`;
+        });
+        html += `</div>`; 
+    }
+
+    resDiv.innerHTML = html;
+    document.getElementById('actionButtons').style.display = 'block';
+}
+
+function stringToColor(str) {
+    let hash = 0; for (let i = 0; i < str.length; i++) hash = str.charCodeAt(i) + ((hash << 5) - hash);
+    return `hsl(${Math.abs(hash) % 360}, 60%, 45%)`;
+}
+
+function clearAll() { if(confirm("Очистить данные?")) { localStorage.removeItem('raskroyProData'); location.reload(); } }
+
+function exportToCSV() {
+    const wb = XLSX.utils.book_new();
+
+    // 1. Лист "Настройки"
+    const configData = [
+        ["Параметр", "Значение"],
+        ["Хлыст (мм)", parseFloat(document.getElementById('stockLength').value) || 6000],
+        ["Рез (мм)", parseFloat(document.getElementById('kerf').value) || 4],
+        ["Торцовка (мм)", parseFloat(document.getElementById('trim').value) || 20],
+        ["Угол зареза", parseFloat(document.getElementById('cutAngle').value) || 0],
+        ["Ширина профиля (мм)", parseFloat(document.getElementById('profWidth').value) || 40],
+        ["Цена за метр", parseFloat(document.getElementById('priceM').value) || 300],
+        ["Вес за метр", parseFloat(document.getElementById('weightM').value) || 1.5],
+        ["Мин деловой остаток", parseFloat(document.getElementById('minDel').value) || 500]
+    ];
+    const wsConfig = XLSX.utils.aoa_to_sheet(configData);
+    XLSX.utils.book_append_sheet(wb, wsConfig, "Настройки");
+
+    // 2. Лист "Склад"
+    const stockData = [["Длина", "Количество"]];
+    document.querySelectorAll('#stockContainer .row-item').forEach(row => {
+        let l = row.querySelector('.s-len').value;
+        let c = row.querySelector('.s-count').value;
+        if(l && c) stockData.push([parseFloat(l), parseInt(c, 10)]);
+    });
+    const wsStock = XLSX.utils.aoa_to_sheet(stockData);
+    XLSX.utils.book_append_sheet(wb, wsStock, "Склад");
+
+    // 3. Лист "Детали"
+    const partsData = [["Профиль", "Марка", "Длина", "Количество"]];
+    document.querySelectorAll('#partsContainer .row-item-part').forEach(row => {
+        let p = (row.querySelector('.p-profile').value || "Профиль 1").trim();
+        let m = (row.querySelector('.p-mark').value || "—").trim();
+        let l = row.querySelector('.p-len').value;
+        let c = row.querySelector('.p-count').value;
+        if(l && c) partsData.push([p, m, parseFloat(l), parseInt(c, 10)]);
+    });
+    const wsParts = XLSX.utils.aoa_to_sheet(partsData);
+    XLSX.utils.book_append_sheet(wb, wsParts, "Детали");
+
+    XLSX.writeFile(wb, "Спецификация_Раскроя.xlsx");
+}
+
+function importFromCSV(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = function(e) {
+        const data = new Uint8Array(e.target.result);
+        let workbook;
+        try {
+            workbook = XLSX.read(data, {type: 'array'});
+        } catch(err) {
+            alert("Ошибка чтения файла Excel!");
+            return;
+        }
+
+        // Вспомогательная функция очистки текста от скрытых кавычек и лишних пробелов
+        const cleanStr = (val) => {
+            if (val === undefined || val === null) return "";
+            return String(val).trim().replace(/^["']|["']$/g, '').trim();
+        };
+
+        // Полное очищение полей интерфейса перед импортом
+        document.getElementById('stockContainer').innerHTML = "";
+        document.getElementById('partsContainer').innerHTML = "";
+
+        // 1. Парсинг вкладки "Настройки"
+        if (workbook.Sheets["Настройки"]) {
+            const configRows = XLSX.utils.sheet_to_json(workbook.Sheets["Настройки"], {header: 1});
+            configRows.forEach(row => {
+                if (!row || row.length < 2) return;
+                let key = cleanStr(row[0]);
+                let val = parseFloat(cleanStr(row[1]));
+                if (isNaN(val)) return;
+
+                if (key.includes("Хлыст")) document.getElementById('stockLength').value = val;
+                else if (key.includes("Рез")) document.getElementById('kerf').value = val;
+                else if (key.includes("Торцовка")) document.getElementById('trim').value = val;
+                else if (key.includes("Угол")) document.getElementById('cutAngle').value = val;
+                else if (key.includes("Ширина")) document.getElementById('profWidth').value = val;
+                else if (key.includes("Цена")) document.getElementById('priceM').value = val;
+                else if (key.includes("Вес")) document.getElementById('weightM').value = val;
+                else if (key.includes("Мин")) document.getElementById('minDel').value = val;
+            });
+        }
+
+        // 2. Парсинг вкладки "Склад"
+        if (workbook.Sheets["Склад"]) {
+            const stockRows = XLSX.utils.sheet_to_json(workbook.Sheets["Склад"], {header: 1});
+            for(let i = 1; i < stockRows.length; i++) {
+                let row = stockRows[i];
+                if (!row || row.length < 2) continue;
+                let l = parseFloat(cleanStr(row[0]));
+                let c = parseInt(cleanStr(row[1]), 10);
+                if (!isNaN(l) && !isNaN(c)) {
+                    addStockRow(l, c);
+                }
+            }
+        }
+
+        // 3. Парсинг вкладки "Детали"
+        if (workbook.Sheets["Детали"]) {
+            const partsRows = XLSX.utils.sheet_to_json(workbook.Sheets["Детали"], {header: 1});
+            for(let i = 1; i < partsRows.length; i++) {
+                let row = partsRows[i];
+                if (!row || row.length < 2) continue;
+                
+                let p = "Профиль 1";
+                let m = "—";
+                let l = NaN;
+                let c = NaN;
+
+                if (row.length >= 4) {
+                    p = cleanStr(row[0]) || "Профиль 1";
+                    m = cleanStr(row[1]) || "—";
+                    l = parseFloat(cleanStr(row[2]));
+                    c = parseInt(cleanStr(row[3]), 10);
+                } else if (row.length === 3) {
+                    m = cleanStr(row[0]) || "—";
+                    l = parseFloat(cleanStr(row[1]));
+                    c = parseInt(cleanStr(row[2]), 10);
+                } else if (row.length === 2) {
+                    l = parseFloat(cleanStr(row[0]));
+                    c = parseInt(cleanStr(row[1]), 10);
+                }
+
+                if (!isNaN(l) && !isNaN(c)) {
+                    addPartRow(m, l, c, p);
+                }
+            }
+        }
+
+        toggleWidthField();
+        saveToLocalStorage();
+        calculate();
+        alert("Данные успешно импортированы из Excel!");
+    };
+    reader.readAsArrayBuffer(file);
+}
+
+function returnRemnantsToStock() {
+    if (lastLayout.length === 0) { alert("Сначала выполните расчет!"); return; }
+    const minDel = parseFloat(document.getElementById('minDel').value) || 0;
+
+    let addedCount = 0;
+    lastLayout.forEach(bar => {
+        if (bar.rem >= minDel) {
+            addStockRow(Math.round(bar.rem), 1);
+            addedCount++;
+        }
+    });
+    if (addedCount > 0) { saveToLocalStorage(); alert(`Перенесено остатков: ${addedCount} шт.`); }
+}
+
+function printLabels() {
+    if (lastLayout.length === 0) { alert("Сначала выполните расчет!"); return; }
+    const container = document.getElementById('labelsPrintContainer');
+    container.innerHTML = ''; 
+    const angle = document.getElementById('cutAngle').value === "45" ? "45°" : "90°";
+
+    lastLayout.forEach((bar, barIdx) => {
+        bar.used.forEach((part) => {
+            const labelItem = document.createElement('div');
+            labelItem.className = 'label-item';
+            labelItem.innerHTML = `
+                <div class="label-header"><span>${part.p.toUpperCase()}</span><span>${new Date().toLocaleDateString()}</span></div>
+                <div class="label-body">
+                    <div class="label-info"><div class="label-len">${part.displayL} мм</div><div class="label-mark">М: ${part.m}</div></div>
+                    <div class="label-qr"></div>
+                </div>
+                <div class="label-footer"><span>Хлыст #${barIdx + 1}</span><span>Угол: ${angle}</span></div>
+            `;
+            container.appendChild(labelItem);
+
+            new QRCode(labelItem.querySelector('.label-qr'), {
+                text: `${part.p}|${part.m}|${part.displayL}`,
+                width: 90, height: 90,
+                correctLevel: QRCode.CorrectLevel.M
+            });
+        });
+    });
+
+    document.body.classList.add('print-labels-mode');
+    setTimeout(function() {
+        window.print();
+    }, 250);
+}
+</script>
+</body>
+</html>
